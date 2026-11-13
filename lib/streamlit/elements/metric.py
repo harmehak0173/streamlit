@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from dataclasses import dataclass
 from textwrap import dedent
 from typing import TYPE_CHECKING, Any, Final, Literal, TypeAlias, cast
@@ -648,10 +650,25 @@ def _is_negative_delta(delta: Delta) -> bool:
     return dedent(str(delta)).startswith("-")
 
 
+_LEADING_NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?!,\d)")
+
+
 def _is_zero_delta(delta: Delta) -> bool:
-    # Only the literal string "0" is a zero delta; other numeric-looking strings
-    # (e.g. "0.0", "0%") stay positive. String deltas are dedented first to match
-    # the rendered value (see _parse_delta), so " 0" is treated the same as "0".
+    # Treat numeric deltas equal to 0 and string deltas whose leading signed
+    # number (after optional currency symbols and whitespace) equals 0 as zero.
     if isinstance(delta, str):
-        return dedent(delta) == "0"
+        text = dedent(delta).lstrip()
+        sign = ""
+        if text.startswith(("+", "-")):
+            sign = text[0]
+            text = text[1:].lstrip()
+        while text and unicodedata.category(text[0]) == "Sc":
+            text = text[1:].lstrip()
+        if not sign and text.startswith(("+", "-")):
+            sign = text[0]
+            text = text[1:].lstrip()
+        match = _LEADING_NUMBER_RE.match(sign + text)
+        if match is None:
+            return False
+        return all(ch in "+-0." for ch in match.group(0))
     return bool(delta == 0)

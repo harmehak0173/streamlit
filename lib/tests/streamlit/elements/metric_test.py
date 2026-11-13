@@ -264,28 +264,46 @@ class MetricTest(DeltaGeneratorTestCase):
         assert c.color == MetricProto.MetricColor.GRAY
         assert c.direction == expected_direction
 
-    @parameterized.expand(["0.0", "+0", "0%"])
-    def test_zero_like_strings_keep_positive_direction(self, delta):
-        """Test that only the literal string '0' is treated as zero."""
+    @parameterized.expand(
+        [
+            "0.0",
+            "+0",
+            "-0",
+            "0%",
+            "+0.0 pts",
+            "-0.00",
+            "$0",
+            "-$0.00",
+            "$-0.00",
+            "€ 0.0",
+            " 0",
+        ]
+    )
+    def test_zero_valued_strings_are_zero(self, delta):
+        """Test that string deltas with a zero leading number are treated as zero."""
         st.metric("label_test", "123", delta)
 
         c = self.get_delta_from_queue().new_element.metric
-        assert c.color == MetricProto.MetricColor.GREEN
-        assert c.direction == MetricProto.MetricDirection.UP
+        assert c.color == MetricProto.MetricColor.GRAY
+        assert c.direction == MetricProto.MetricDirection.NONE
 
-    def test_negative_zero_string_is_negative(self):
-        """The string '-0' is negative, unlike the numeric -0.0 neutral case.
-
-        Strings are matched as opaque display text (a leading '-' looks
-        negative), while numbers are compared numerically (-0.0 == 0), so the
-        two intentionally diverge.
-        """
-        st.metric("label_test", "123", "-0")
+    @parameterized.expand(
+        [
+            ("+0.5 pts", MetricProto.MetricColor.GREEN, MetricProto.MetricDirection.UP),
+            ("-0.5%", MetricProto.MetricColor.RED, MetricProto.MetricDirection.DOWN),
+            ("0,5%", MetricProto.MetricColor.GREEN, MetricProto.MetricDirection.UP),
+            ("N/A", MetricProto.MetricColor.GREEN, MetricProto.MetricDirection.UP),
+        ]
+    )
+    def test_non_zero_string_deltas_keep_direction(
+        self, delta, expected_color, expected_direction
+    ):
+        """Test that non-zero and non-numeric strings keep normal direction rules."""
+        st.metric("label_test", "123", delta)
 
         c = self.get_delta_from_queue().new_element.metric
-        assert c.delta == "-0"
-        assert c.color == MetricProto.MetricColor.RED
-        assert c.direction == MetricProto.MetricDirection.DOWN
+        assert c.color == expected_color
+        assert c.direction == expected_direction
 
     def test_delta_arrow_default(self):
         """Test that metric delta arrow defaults to auto."""
