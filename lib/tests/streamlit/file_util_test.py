@@ -336,3 +336,27 @@ class FileInPythonPathTest(unittest.TestCase):
         assert (
             file_util.normalize_path_join("some", "random", "path", "../..") == "some"
         )
+
+
+def test_streamlit_read_relative_path_uses_home_directory(tmp_path, monkeypatch):
+    """streamlit_read resolves relative paths against HOME just like streamlit_write."""
+    home_dir = tmp_path / "home"
+    work_dir = tmp_path / "work"
+    home_dir.mkdir()
+    work_dir.mkdir()
+    monkeypatch.setenv("HOME", str(home_dir))
+    monkeypatch.setenv("USERPROFILE", str(home_dir))
+    monkeypatch.chdir(work_dir)
+
+    with file_util.streamlit_write("bar.txt") as handle:
+        handle.write("home content")
+
+    with file_util.streamlit_read("bar.txt") as handle:
+        assert handle.read() == "home content"
+
+    cwd_streamlit = work_dir / file_util.CONFIG_FOLDER_NAME
+    cwd_streamlit.mkdir()
+    (cwd_streamlit / "bar.txt").write_text("cwd content", encoding="utf-8")
+
+    with file_util.streamlit_read("bar.txt") as handle:
+        assert handle.read() == "home content"

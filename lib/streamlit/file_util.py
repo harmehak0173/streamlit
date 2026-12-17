@@ -86,7 +86,7 @@ def streamlit_read(path: str, binary: bool = False) -> Generator[IO[Any], None, 
     mode = "r"
     if binary:
         mode += "b"
-    with open(os.path.join(CONFIG_FOLDER_NAME, path), mode) as handle:
+    with open(filename, mode) as handle:
         yield handle
 
 
